@@ -190,3 +190,9 @@
 .mermaid-dialog::backdrop{background:#0008}
 .mermaid-dialog .mermaid-diagram{flex:1;min-height:0;overflow:auto}
 .export-capture-surface .mermaid-svg{max-width:100%!important}
+
+/* Vim is an editor preference, not document state. Keep its built-in command/status panel visible. */
+.vim-toggle[aria-pressed=true]{color:var(--accent);border-color:var(--accent);background:var(--badge)}
+.editor-shell .cm-panels{background:var(--surface2);color:var(--text);border-color:var(--line)}
+.editor-shell .cm-vim-panel{color:var(--text);background:var(--surface2);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;padding:4px 8px}
+.editor-shell .cm-vim-panel input{color:var(--text);background:var(--surface);border-color:var(--line)}

@@ -6,6 +6,7 @@ A lightweight, temporary Markdown workspace with GitHub Flavored Markdown, Merma
 
 - **Editor / Split / Preview** modes, with a resizable split pane (30–70% on desktop)
 - GitHub Flavored Markdown (tables, task lists, footnotes, strikethrough)
+- Optional **Vim mode** (off by default): Vim keybindings and the editor's built-in mode/command status panel. Only the ON/OFF preference is remembered locally.
 - Mermaid 12.3.0 fenced blocks (rendered in-browser with strict security mode); Enhanced (default, ELK and high-contrast theme) or Standard (Dagre and conventional theme). Both respect supported diagram-local settings except protected security/CSS settings. Standard is not a guarantee of identical GitHub rendering.
 - Diagram controls: Fit width, 100%, 25–200% zoom, scroll and modal expansion (Esc closes). Mode and zoom are temporary; the Markdown source is unchanged. Whole-document exports use the captured theme and mode, fit complete diagrams to the export width, and omit all diagram controls.
 - One-click **Copy Raw** — copies the original Markdown, not the rendered preview
@@ -71,13 +72,17 @@ The deploy workflow currently uses `npm install` because no lockfile exists; cre
 
 - `react-markdown`, `remark-gfm` and `rehype-sanitize` render Markdown without enabling raw HTML.
 - Mermaid is loaded on demand, uses `securityLevel: "strict"`, and displays errors without crashing the preview.
-- Markdown is not sent to an application API, localStorage, sessionStorage or IndexedDB.
+- Markdown is not sent to an application API, localStorage, sessionStorage or IndexedDB. The only app preference stored in localStorage is the Vim ON/OFF flag (`markview.vim-mode`). If storage is unavailable, the toggle still works for the current tab.
 - Remote images and links in Markdown can contact external servers when viewed or clicked. Browser/OS history and clipboard behavior are outside the app's control.
 - The browser Clipboard API requires HTTPS or another secure context.
 
 ## Current scope
 
 This is an MVP: no document saving, autosave, cloud sync, authentication, AI calls, server functions or cloud synchronization. GitHub-specific extensions outside standard GFM (such as GitHub Alerts) are not guaranteed.
+
+### Vim mode
+
+Use the **Vim On/Off** toolbar button in any view. When enabled, the editor starts in Normal mode and the status panel displays the current mode and commands. Standard supported Vim motions, operators, search, substitution, undo/redo and visual selection are provided by `@replit/codemirror-vim`. Toggle without recreating the editor; switching between layout modes retains the Markdown and Vim preference, but may recreate the editor as before. This is an emulation, not full Vim/Neovim compatibility: no vimrc, custom mappings, or integration of `:w`/`:q` with file saving or page closing. Browser-reserved shortcuts (including Escape in browser fullscreen) may take priority. Use Maximize for a larger editor without browser fullscreen.
 
 ### Preview task editing
 
