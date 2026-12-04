@@ -12,6 +12,7 @@ import { extractHeadings } from './lib/outline';
 import { attachScrollSync } from './lib/scroll-sync';
 import { capturePreviewImage, downloadImage, imageExportFilename } from './lib/image-export';
 import { setTaskChecked } from './lib/task-checkbox';
+import { readVimPreference, writeVimPreference } from './lib/vim-preference';
 import type { ColorTheme, ViewMode } from './lib/markdown';
 import { DEFAULT_MERMAID_MODE } from './lib/mermaid-config';
 import type { MermaidMode } from './lib/mermaid-config';
@@ -27,6 +28,8 @@ export default function App() {
   const [markdown, setMarkdown] = useState('');
   const [mode, setMode] = useState<ViewMode>('split');
   const [theme, setTheme] = useState<ColorTheme>(getSystemTheme);
+  const [vimMode, setVimMode] = useState(readVimPreference);
+  useEffect(() => { writeVimPreference(vimMode); }, [vimMode]);
   const [mermaidMode, setMermaidMode] = useState<MermaidMode>(DEFAULT_MERMAID_MODE);
   const [notice, setNotice] = useState('');
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -234,7 +237,7 @@ export default function App() {
     }
   };
 
-  const editor = <MarkdownEditor value={markdown} onChange={setMarkdown} theme={theme} onReady={setEditorView} />;
+  const editor = <MarkdownEditor value={markdown} onChange={setMarkdown} theme={theme} vimMode={vimMode} onReady={setEditorView} />;
   const preview = <MarkdownPreview markdown={markdown} theme={theme} mermaidMode={mermaidMode} onToggleTask={toggleTask} onScrollElement={setPreviewElement} />;
 
   return (
@@ -254,7 +257,7 @@ export default function App() {
 
       <main className="app-main">
         <div className="workspace-topline">
-          <div><div className="eyebrow">YOUR WORKSPACE</div><h1>Markdown, beautifully rendered.</h1><p>Write, preview, and copy. Nothing is stored.</p></div>
+          <div><div className="eyebrow">YOUR WORKSPACE</div><h1>Markdown, beautifully rendered.</h1><p>Write, preview, and copy. Markdown is never stored.</p></div>
           <div className="topline-tag">GFM <span>+</span> MERMAID</div>
         </div>
 
@@ -268,6 +271,12 @@ export default function App() {
               ))}
             </div>
             <div className="toolbar-actions">
+              <button type="button" className="button subtle-button vim-toggle"
+                aria-label="Vim mode" aria-pressed={vimMode}
+                title="Toggle Vim editor keybindings"
+                onClick={() => setVimMode((value) => !value)}>
+                Vim {vimMode ? 'On' : 'Off'}
+              </button>
               <label className="mermaid-mode-label">
                 Mermaid
                 <select aria-label="Mermaid rendering mode" value={mermaidMode} disabled={exporting}
