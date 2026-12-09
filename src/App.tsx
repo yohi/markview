@@ -32,6 +32,11 @@ export default function App() {
   const docs = useDocuments(setNotice);
   const { markdown, sessionId } = docs.session;
   const setMarkdown = docs.setMarkdown;
+  const sessionRef = useRef(docs.current);
+  sessionRef.current = docs.current;
+  const updateCurrentMarkdown = useCallback((value: string) => {
+    if (sessionRef.current().sessionId === sessionId) setMarkdown(value);
+  }, [sessionId, setMarkdown]);
   const [showDocuments, setShowDocuments] = useState(false);
   const [mode, setMode] = useState<ViewMode>('split');
   const [theme, setTheme] = useState<ColorTheme>(getSystemTheme);
@@ -153,12 +158,13 @@ export default function App() {
   };
 
   const toggleTask = useCallback((itemOffset: number, checked: boolean, previewSource: string) => {
+    if (sessionRef.current().sessionId !== sessionId) return;
     setMarkdown((current) => {
       // Position offsets belong to the displayed source version, not arbitrary later edits.
       if (current !== previewSource) return current;
       return setTaskChecked(current, itemOffset, checked);
     });
-  }, [setMarkdown]);
+  }, [setMarkdown, sessionId]);
 
   const copyRaw = async () => {
     try {
@@ -254,7 +260,7 @@ export default function App() {
     return () => window.removeEventListener('keydown', handle, true);
   }, []);
 
-  const editor = <MarkdownEditor key={sessionId} value={markdown} onChange={setMarkdown} theme={theme} vimMode={vimMode} onReady={setEditorView} />;
+  const editor = <MarkdownEditor key={sessionId} value={markdown} onChange={updateCurrentMarkdown} theme={theme} vimMode={vimMode} onReady={setEditorView} />;
   const preview = <MarkdownPreview markdown={markdown} theme={theme} mermaidMode={mermaidMode} onToggleTask={toggleTask} onScrollElement={setPreviewElement} />;
 
   return (

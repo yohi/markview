@@ -25,6 +25,7 @@ export function useDocuments(notify: (message: string) => void) {
   const [autoSave, setAutoSave] = useState(readAutoSave);
   const [paused, setPaused] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
   const busyRef = useRef(false);
   const [dialog, setDialog] = useState<DocumentDialog | null>(null);
   const dialogResolve = useRef<((answer: DialogAnswer) => void) | null>(null);
@@ -127,9 +128,16 @@ export function useDocuments(notify: (message: string) => void) {
       }
       setError(''); return true;
     }
-    const saved = create
-      ? await store.create({ title: title!, markdown: captured.markdown })
-      : await store.update({ id: captured.documentId!, markdown: captured.markdown, expectedRevision: captured.baseRevision! });
+    setSaving(true);
+    let saved;
+    try {
+      saved = create
+        ? await store.create({ title: title!, markdown: captured.markdown })
+        : await store.update({ id: captured.documentId!, markdown: captured.markdown, expectedRevision: captured.baseRevision! });
+    } catch (e) {
+      if (!create && e instanceof DocumentError && (e.code === 'DOCUMENT_CONFLICT' || e.code === 'DOCUMENT_NOT_FOUND')) markConflict(true);
+      throw e;
+    } finally { setSaving(false); }
     if (ref.current.sessionId !== captured.sessionId) return false;
     assign(acknowledgeSave(ref.current, captured, saved));
     markConflict(false); setError('');
@@ -246,5 +254,5 @@ export function useDocuments(notify: (message: string) => void) {
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty, busy]);
 
-  return { session, current: () => ref.current, setMarkdown, documents, invalidCount, status, storageError, error, conflict, dirty, busy, autoSave, paused, dialog, answer, refresh, save, newDocument, openDocument, importDocument, renameDocument, deleteDocument, reloadSaved, downloadCurrent, downloadSaved, toggleAutoSave, saveAndClose, openByTitle };
+  return { session, current: () => ref.current, setMarkdown, documents, invalidCount, status, storageError, error, conflict, dirty, busy, saving, autoSave, paused, dialog, answer, refresh, save, newDocument, openDocument, importDocument, renameDocument, deleteDocument, reloadSaved, downloadCurrent, downloadSaved, toggleAutoSave, saveAndClose, openByTitle };
 }

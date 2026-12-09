@@ -84,3 +84,81 @@ test('storage unavailable does not prevent temporary editing', async ({page}) =>
   await expect(editor(page)).toContainText('temporary editor');
   await expect(status(page)).toContainText('Temporary editing remains available');
 });
+
+test('rename, search, save as, delete and import preserve saved records', async ({page}) => {
+  await page.goto('/');
+  await edit(page,'original');
+  await save(page,'Alpha');
+  await button(page,'Save As').click();
+  let dialog = page.getByRole('dialog',{name:'Save document'});
+  await dialog.getByRole('textbox').fill('Beta');
+  await dialog.getByRole('button',{name:'Save'}).click();
+  await expect(status(page)).toContainText('Beta');
+  await expect(status(page)).toContainText('Saved locally');
+  await documents(page);
+  await page.getByRole('textbox',{name:'Search documents'}).fill('Alp');
+  await expect(button(page,'Alpha')).toBeVisible();
+  await expect(button(page,'Beta')).toHaveCount(0);
+  await button(page,'Rename').click();
+  dialog = page.getByRole('dialog',{name:'Rename document'});
+  await dialog.getByRole('textbox').fill('Gamma');
+  await dialog.getByRole('button',{name:'Save'}).click();
+  await page.getByRole('textbox',{name:'Search documents'}).fill('');
+  await expect(button(page,'Gamma')).toBeVisible();
+  await expect(button(page,'Alpha')).toHaveCount(0);
+  await button(page,'Gamma').click();
+  await expect(status(page)).toContainText('Gamma');
+  await button(page,'Close documents').click();
+  await button(page,'Auto Save Off').click();
+  await page.locator('input[type=file]').setInputFiles({name:'import.md',mimeType:'text/markdown',buffer:Buffer.from('imported')});
+  await expect(status(page)).toContainText('Temporary');
+  await expect(editor(page)).toContainText('imported');
+  await button(page,'New').click();
+  await page.getByRole('dialog',{name:'Unsaved changes'}).getByRole('button',{name:'Discard'}).click();
+  await open(page,'Gamma');
+  await expect(editor(page)).toContainText('original');
+  const beta = page.locator('.document-list-item').filter({has:button(page,'Beta')});
+  await beta.getByRole('button',{name:'Delete'}).click();
+  await page.getByRole('dialog',{name:'Delete document?'}).getByRole('button',{name:'Delete'}).click();
+  await expect(button(page,'Beta')).toHaveCount(0);
+  await expect(button(page,'Gamma')).toBeVisible();
+});
+
+test('save failure preserves editor and Vim write-and-quit does not close', async ({page}) => {
+  await page.goto('/');
+  await edit(page,'original');
+  await save(page,'Quota');
+  await page.evaluate(() => {
+    IDBObjectStore.prototype.put = function() { throw new DOMException('Full','QuotaExceededError'); };
+  });
+  await button(page,'Vim mode').click();
+  await editor(page).focus(); await page.keyboard.press('A'); await page.keyboard.insertText(' changed'); await page.keyboard.press('Escape');
+  await page.keyboard.press(':'); await page.keyboard.type('wq'); await page.keyboard.press('Enter');
+  await expect(status(page)).toContainText('Browser storage quota exceeded.');
+  await expect(editor(page)).toContainText('original changed');
+  await expect(status(page)).toContainText('Quota');
+});
+
+test('Ctrl+S, preview checkbox, and document switching isolate undo history', async ({page}) => {
+  await page.goto('/');
+  await edit(page,'# First\n- [ ] item');
+  await page.keyboard.press('Control+s');
+  const dialog = page.getByRole('dialog',{name:'Save document'});
+  await dialog.getByRole('textbox').fill('First');
+  await dialog.getByRole('button',{name:'Save'}).click();
+  await expect(status(page)).toContainText('Saved locally');
+  await page.locator('.workspace-frame .preview-body').getByRole('checkbox').check();
+  await expect(status(page)).toContainText('Unsaved changes');
+  await button(page,'Save').click();
+  await expect(status(page)).toContainText('Saved locally');
+  await button(page,'New').click();
+  await expect(status(page)).toContainText('Temporary');
+  await edit(page,'second');
+  await save(page,'Second');
+  await open(page,'First');
+  await button(page,'Close documents').click();
+  await editor(page).focus(); await page.keyboard.press('Control+z');
+  await expect(editor(page)).toContainText('# First');
+  await expect(editor(page)).toContainText('[x] item');
+  await expect(editor(page)).not.toContainText('second');
+});

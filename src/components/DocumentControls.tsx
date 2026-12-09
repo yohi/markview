@@ -3,7 +3,7 @@ import type { useDocuments, DocumentDialog } from '../hooks/useDocuments';
 type Controller = ReturnType<typeof useDocuments>;
 
 export function DocumentToolbar({ controller: d, show, onToggle }: { controller: Controller; show: boolean; onToggle: () => void }) {
-  const status = d.busy ? 'Working…' : d.conflict ? 'Conflict' : d.error ? 'Operation failed' : d.session.documentId ? d.dirty ? 'Unsaved changes' : 'Saved locally' : 'Temporary';
+  const status = d.saving ? 'Saving…' : d.busy ? 'Working…' : d.conflict ? 'Conflict' : d.error ? 'Operation failed' : d.session.documentId ? d.dirty ? 'Unsaved changes' : 'Saved locally' : 'Temporary';
   return <div className="document-toolbar">
     <div className="document-actions">
       <button className="button subtle-button" aria-expanded={show} onClick={onToggle}>Documents</button>

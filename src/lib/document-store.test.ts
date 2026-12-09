@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { IDBFactory } from 'fake-indexeddb';
+import { describe, expect, it, vi } from 'vitest';
+import { IDBFactory, IDBObjectStore } from 'fake-indexeddb';
 import { createDocumentStore } from './document-store';
 import { documentBytes, normalizeTitle } from './document-validation';
 import { acknowledgeSave, isDirty, temporarySession } from './document-session';
@@ -45,6 +45,28 @@ describe('document storage', () => {
     await expect(b.update({ id:d.id, markdown:'resurrect', expectedRevision:2 })).rejects.toMatchObject({code:'DOCUMENT_NOT_FOUND'});
     expect(await b.get(d.id)).toBeNull();
     a.close(); b.close();
+  });
+  it('waits for transaction completion and rejects an aborted successful request', async () => {
+    const store = createDocumentStore(new IDBFactory());
+    const originalAdd = IDBObjectStore.prototype.add;
+    const spy = vi.spyOn(IDBObjectStore.prototype, 'add').mockImplementation(function(this: IDBObjectStore, value: unknown, key?: IDBValidKey) {
+      const req = originalAdd.call(this, value, key);
+      req.addEventListener('success', () => this.transaction.abort());
+      return req;
+    });
+    try {
+      await expect(store.create({title:'abort',markdown:'keep'})).rejects.toMatchObject({code:'TRANSACTION_FAILED'});
+      expect((await store.list()).documents).toHaveLength(0);
+    } finally { spy.mockRestore(); store.close(); }
+  });
+  it('classifies quota failure and preserves the previous revision', async () => {
+    const store = createDocumentStore(new IDBFactory());
+    const doc = await store.create({title:'quota',markdown:'original'});
+    const spy = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(() => { throw new DOMException('Full','QuotaExceededError'); });
+    try {
+      await expect(store.update({id:doc.id,markdown:'changed',expectedRevision:1})).rejects.toMatchObject({code:'QUOTA_EXCEEDED'});
+      expect(await store.get(doc.id)).toEqual(doc);
+    } finally { spy.mockRestore(); store.close(); }
   });
   it('validates names and UTF-8 boundaries', () => {
     expect(normalizeTitle(' e\u0301 ')).toBe('é');
