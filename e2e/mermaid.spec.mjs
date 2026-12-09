@@ -43,7 +43,7 @@ test('presets, explicit configuration, Japanese labels, modal and source preserv
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await load(page);
   const mode = page.getByRole('combobox', { name: 'Mermaid rendering mode' });
-  await expect(mode).toHaveValue('enhanced');
+  await expect(mode).toHaveValue('modern');
   await expect(diagrams(page)).toHaveCount(3, { timeout: 30000 });
   await expect(diagrams(page).first()).toContainText('利用者');
   await expect(diagrams(page).nth(1)).toContainText('Explicit layout');
@@ -52,6 +52,8 @@ test('presets, explicit configuration, Japanese labels, modal and source preserv
   await expect(explicitLabel).toBeVisible();
   await expect(diagrams(page).nth(1).locator('a[href*="example.invalid"]')).toHaveCount(0);
   await expect(diagrams(page).locator('script, iframe, object, embed, [onload], [onerror], [onclick], [srcdoc]')).toHaveCount(0);
+  await mode.selectOption('enhanced');
+  await expect(diagrams(page)).toHaveCount(3, { timeout: 30000 });
   const enhanced = await diagrams(page).first().getAttribute('viewBox');
   await page.screenshot({ path: info.outputPath('enhanced.png'), fullPage: true });
   await mode.selectOption('standard');
@@ -164,4 +166,86 @@ test('zoom out from Fit never enlarges a diagram below the explicit minimum', as
       expect(await diagram.evaluate(element => element.getBoundingClientRect().width)).toBeCloseTo(intrinsic / 2, 1);
     }
   }
+});
+
+const mfaDiagram = [
+  '~~~mermaid',
+  'flowchart TD',
+  ' U[利用者]',
+  ' subgraph APP[業務サービス]',
+  ' A[ALB]',
+  ' B[既存アプリケーション]',
+  ' A --> B',
+  ' end',
+  ' subgraph MFA[共通MFA基盤]',
+  ' F[CloudFront / WAF]',
+  ' G[認証Gateway]',
+  ' C[Amazon Cognito]',
+  ' P[Parameter Store]',
+  ' F --> G',
+  ' G --> C',
+  ' G --> P',
+  ' end',
+  ' U --> A',
+  ' U -->|認証| F',
+  ' U <-->|ログイン・MFA| C',
+  ' A -->|Token交換| F',
+  ' A -->|UserInfo| C',
+  '~~~',
+].join('\n');
+
+for (const theme of ['light', 'dark']) {
+  test('Modern MFA architecture is readable and flat in ' + theme, async ({ page }, info) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await load(page, mfaDiagram);
+    const svg = diagrams(page).first();
+    await expect(svg).toBeVisible({timeout:30000});
+    await expect(svg).toContainText('既存アプリケーション');
+    for (const label of ['既存アプリケーション','CloudFront / WAF','Amazon Cognito','Parameter Store']) {
+      const node = svg.locator('g.node').filter({hasText:label});
+      await expect(node).toHaveCount(1);
+      const rect = node.locator('rect.basic.label-container');
+      await expect(rect).toHaveCount(1);
+      expect(Number(await rect.getAttribute('rx'))).toBeGreaterThan(0);
+      expect(await rect.evaluate(el => getComputedStyle(el).filter)).toBe('none');
+      expect(await rect.evaluate(el => getComputedStyle(el).fill)).toBe(theme === 'light' ? 'rgb(219, 234, 254)' : 'rgb(7, 57, 87)');
+      // Count actual rendered text line boxes rather than just checking source strings.
+      const lineCount = await node.evaluate(el => {
+        const label = el.querySelector('foreignObject');
+        if (label) {
+          const walker = document.createTreeWalker(label, NodeFilter.SHOW_TEXT);
+          const tops = [];
+          while (walker.nextNode()) {
+            if (!walker.currentNode.textContent.trim()) continue;
+            const range = document.createRange(); range.selectNodeContents(walker.currentNode);
+            for (const rect of range.getClientRects()) if (rect.width > 0 && !tops.some(y => Math.abs(y-rect.top)<2)) tops.push(rect.top);
+          }
+          return tops.length;
+        }
+        return el.querySelectorAll('text tspan').length;
+      });
+      expect(lineCount).toBe(1);
+    }
+    await expect(svg.locator('.cluster')).toHaveCount(2);
+    await page.screenshot({path:info.outputPath('modern-mfa-'+theme+'.png'),fullPage:true});
+    await page.getByRole('combobox',{name:'Mermaid rendering mode'}).selectOption('enhanced');
+    await expect(svg).toBeVisible({timeout:30000});
+    await page.screenshot({path:info.outputPath('enhanced-mfa-'+theme+'.png'),fullPage:true});
+  });
+}
+
+test('Modern preserves explicit node fill, non-rectangular shapes and explicit hand-drawn look', async ({page}) => {
+  const source = [
+    '~~~mermaid','flowchart LR',' A[Custom] --> B{Decision}',
+    ' style A fill:#ffcc00,stroke:#884400','~~~','','~~~mermaid','---','config:','  look: handDrawn','---',
+    'flowchart LR',' C[Sketch] --> D[End]','~~~',
+  ].join('\n');
+  await load(page,source);
+  await expect(diagrams(page)).toHaveCount(2,{timeout:30000});
+  const first = diagrams(page).first();
+  const custom = first.locator('g.node').filter({hasText:'Custom'}).locator('rect.basic.label-container');
+  expect(await custom.evaluate(el => getComputedStyle(el).fill)).toBe('rgb(255, 204, 0)');
+  const decision = first.locator('g.node').filter({hasText:'Decision'});
+  await expect(decision.locator('rect.basic.label-container')).toHaveCount(0);
+  await expect(diagrams(page).nth(1).locator('.rough-node').first()).toBeVisible();
 });

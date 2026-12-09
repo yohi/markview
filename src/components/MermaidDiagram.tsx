@@ -4,6 +4,7 @@ import { mermaidConfig, intrinsicDiagramWidth } from '../lib/mermaid-config';
 import type { MermaidMode } from '../lib/mermaid-config';
 import MermaidViewport from './MermaidViewport';
 import { sanitizeMermaidSvg } from '../lib/mermaid-svg';
+import { roundModernFlowchartNodes } from '../lib/mermaid-modern';
 
 type RenderState =
   | { status: 'loading' }
@@ -17,8 +18,9 @@ function renderSafely(source: string, theme: ColorTheme, mode: MermaidMode, id: 
     const { default: mermaid } = await import('mermaid');
     // initialize + render must remain atomic because Mermaid configuration is global.
     mermaid.initialize(mermaidConfig(theme, mode));
-    const { svg } = await mermaid.render(id, source);
+    const { svg, diagramType } = await mermaid.render(id, source);
     const root = await sanitizeMermaidSvg(svg);
+    if (mode === 'modern') roundModernFlowchartNodes(root, diagramType);
     return { svg: root, width: intrinsicDiagramWidth(root.getAttribute('viewBox'), root.getAttribute('width')) };
   });
   renderQueue = job.then(() => undefined, () => undefined);
