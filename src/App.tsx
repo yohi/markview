@@ -304,7 +304,8 @@ export default function App() {
               <label className="mermaid-mode-label">
                 Mermaid
                 <select aria-label="Mermaid rendering mode" value={mermaidMode} disabled={exporting}
-                  onChange={(event) => setMermaidMode(event.target.value === 'standard' ? 'standard' : 'enhanced')}>
+                  onChange={(event) => setMermaidMode(event.target.value === 'standard' ? 'standard' : event.target.value === 'enhanced' ? 'enhanced' : 'modern')}>
+                  <option value="modern">Modern</option>
                   <option value="enhanced">Enhanced</option>
                   <option value="standard">Standard</option>
                 </select>
