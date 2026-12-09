@@ -56,6 +56,7 @@ test('Vim preference survives view changes and reload but Markdown does not', as
   await expect(status(page)).toContainText(/NORMAL/i);
   await expect(editor(page)).toContainText('temporary document');
   expect(await page.evaluate(() => Object.entries(localStorage))).toEqual([['markview.vim-mode', 'true']]);
+  page.once('dialog', dialog => dialog.accept());
   await page.reload();
   await expect(toggle(page)).toHaveAttribute('aria-pressed', 'true');
   await expect(status(page)).toContainText(/NORMAL/i);

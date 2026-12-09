@@ -7,6 +7,9 @@ import SplitLayout from './components/SplitLayout';
 import ExportMenu from './components/ExportMenu';
 import ImportButton from './components/ImportButton';
 import OutlinePanel from './components/OutlinePanel';
+import { DocumentToolbar, DocumentPanel, DocumentOperationDialog } from './components/DocumentControls';
+import { useDocuments } from './hooks/useDocuments';
+import { bindVimDocumentCommands } from './lib/vim-document-commands';
 import { readMarkdownFile } from './lib/file-import';
 import { extractHeadings } from './lib/outline';
 import { attachScrollSync } from './lib/scroll-sync';
@@ -25,13 +28,21 @@ function getSystemTheme(): ColorTheme {
 }
 
 export default function App() {
-  const [markdown, setMarkdown] = useState('');
+  const [notice, setNotice] = useState('');
+  const docs = useDocuments(setNotice);
+  const { markdown, sessionId } = docs.session;
+  const setMarkdown = docs.setMarkdown;
+  const sessionRef = useRef(docs.current);
+  sessionRef.current = docs.current;
+  const updateCurrentMarkdown = useCallback((value: string) => {
+    if (sessionRef.current().sessionId === sessionId) setMarkdown(value);
+  }, [sessionId, setMarkdown]);
+  const [showDocuments, setShowDocuments] = useState(false);
   const [mode, setMode] = useState<ViewMode>('split');
   const [theme, setTheme] = useState<ColorTheme>(getSystemTheme);
   const [vimMode, setVimMode] = useState(readVimPreference);
   useEffect(() => { writeVimPreference(vimMode); }, [vimMode]);
   const [mermaidMode, setMermaidMode] = useState<MermaidMode>(DEFAULT_MERMAID_MODE);
-  const [notice, setNotice] = useState('');
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isMaximized, setIsMaximized] = useState(false);
   const workspaceRef = useRef<HTMLDivElement>(null);
@@ -41,8 +52,6 @@ export default function App() {
   const [exporting, setExporting] = useState(false);
   const [importing, setImporting] = useState(false);
   const importBusyRef = useRef(false);
-  const markdownRef = useRef(markdown);
-  markdownRef.current = markdown;
   const [dropActive, setDropActive] = useState(false);
   const dropDepth = useRef(0);
   const [showOutline, setShowOutline] = useState(false);
@@ -59,28 +68,13 @@ export default function App() {
   }, [syncEnabled, mode, editorView, previewElement]);
 
   const importMarkdown = async (file: File) => {
-    if (importBusyRef.current) return;
+    if (importBusyRef.current || docs.busy) return;
     importBusyRef.current = true;
     setImporting(true);
-    const previous = markdownRef.current;
+    const previous = docs.current();
     try {
       const contents = await readMarkdownFile(file);
-      if (markdownRef.current !== previous) {
-        setNotice('Editor changed while reading. Import cancelled.');
-        return;
-      }
-      if (previous && contents !== previous &&
-          !window.confirm('Replace the current Markdown with ' + file.name + '? This cannot be undone after leaving the page.')) {
-        setNotice('Import cancelled');
-        return;
-      }
-      if (markdownRef.current !== previous) {
-        setNotice('Editor changed. Import cancelled.');
-        return;
-      }
-      markdownRef.current = contents;
-      setMarkdown(contents);
-      setNotice('Imported ' + file.name);
+      await docs.importDocument(contents, file.name, previous);
     } catch (error) {
       setNotice(error instanceof Error ? 'Import failed: ' + error.message : 'Import failed.');
     } finally {
@@ -164,12 +158,13 @@ export default function App() {
   };
 
   const toggleTask = useCallback((itemOffset: number, checked: boolean, previewSource: string) => {
+    if (sessionRef.current().sessionId !== sessionId) return;
     setMarkdown((current) => {
       // Position offsets belong to the displayed source version, not arbitrary later edits.
       if (current !== previewSource) return current;
       return setTaskChecked(current, itemOffset, checked);
     });
-  }, []);
+  }, [setMarkdown, sessionId]);
 
   const copyRaw = async () => {
     try {
@@ -181,7 +176,8 @@ export default function App() {
   };
 
   const clearMarkdown = () => {
-    if (markdown && !window.confirm('Clear all Markdown? This cannot be undone after leaving the page.')) return;
+    if (docs.busy) return;
+    if (markdown && !window.confirm(docs.session.documentId && docs.autoSave && !docs.paused ? 'Clear all Markdown? Auto Save may replace the saved document with empty text.' : 'Clear all Markdown? This clears the editor, not the saved record.')) return;
     setMarkdown('');
     setNotice('Editor cleared');
   };
@@ -237,7 +233,34 @@ export default function App() {
     }
   };
 
-  const editor = <MarkdownEditor value={markdown} onChange={setMarkdown} theme={theme} vimMode={vimMode} onReady={setEditorView} />;
+  // All command paths invoke the same current controller.
+  const commandRef = useRef(docs);
+  commandRef.current = docs;
+  useEffect(() => {
+    return bindVimDocumentCommands((command, argument) => {
+      const d = commandRef.current;
+      switch (command) {
+        case 'write': void d.save(Boolean(argument), argument || undefined); break;
+        case 'quit': void d.newDocument(argument === '!'); break;
+        case 'writequit': void d.saveAndClose(); break;
+        case 'xit': void d.saveAndClose(true); break;
+        case 'edit': void d.openByTitle(argument); break;
+        case 'enew': void d.newDocument(); break;
+        case 'invalid': setNotice(argument); break;
+      }
+    });
+  }, []);
+  useEffect(() => {
+    const handle = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLowerCase() !== 's') return;
+      event.preventDefault();
+      if (!event.repeat) void commandRef.current.save(event.shiftKey);
+    };
+    window.addEventListener('keydown', handle, true);
+    return () => window.removeEventListener('keydown', handle, true);
+  }, []);
+
+  const editor = <MarkdownEditor key={sessionId} value={markdown} onChange={updateCurrentMarkdown} theme={theme} vimMode={vimMode} onReady={setEditorView} />;
   const preview = <MarkdownPreview markdown={markdown} theme={theme} mermaidMode={mermaidMode} onToggleTask={toggleTask} onScrollElement={setPreviewElement} />;
 
   return (
@@ -248,7 +271,7 @@ export default function App() {
           <div><div className="brand-title">MarkView</div><div className="brand-subtitle">MARKDOWN WORKSPACE</div></div>
         </div>
         <div className="header-actions">
-          <span className="ephemeral-note"><span className="status-indicator" /> No saving · Browser only</span>
+          <span className="ephemeral-note"><span className="status-indicator" /> Local documents · Browser only</span>
           <button type="button" className="icon-button theme-button" title="Toggle theme" aria-label="Toggle theme" disabled={exporting} onClick={() => setTheme((prev) => prev === 'dark' ? 'light' : 'dark')}>
             {theme === 'dark' ? '☀' : '☾'}
           </button>
@@ -257,11 +280,12 @@ export default function App() {
 
       <main className="app-main">
         <div className="workspace-topline">
-          <div><div className="eyebrow">YOUR WORKSPACE</div><h1>Markdown, beautifully rendered.</h1><p>Write, preview, and copy. Markdown is never stored.</p></div>
+          <div><div className="eyebrow">YOUR WORKSPACE</div><h1>Markdown, beautifully rendered.</h1><p>Write, preview, copy, and optionally save in this browser.</p></div>
           <div className="topline-tag">GFM <span>+</span> MERMAID</div>
         </div>
 
         <div className="workspace-shell" ref={workspaceRef}>
+          <DocumentToolbar controller={docs} show={showDocuments} onToggle={() => { setShowDocuments(value => !value); setShowOutline(false); if (!showDocuments) void docs.refresh(); }} />
           <div className="toolbar">
             <div className="mode-switch" role="group" aria-label="View mode">
               {(['editor', 'split', 'preview'] as const).map((item) => (
@@ -286,7 +310,7 @@ export default function App() {
                 </select>
               </label>
               <button type="button" className="button subtle-button" aria-expanded={showOutline}
-                aria-controls="markview-outline" onClick={() => setShowOutline((value) => !value)}>
+                aria-controls="markview-outline" onClick={() => { setShowOutline((value) => !value); setShowDocuments(false); }}>
                 Outline
               </button>
               {mode === 'split' && (
@@ -296,7 +320,7 @@ export default function App() {
                   {syncEnabled ? 'Sync On' : 'Sync Off'}
                 </button>
               )}
-              <ImportButton disabled={importing} onFile={(file) => { void importMarkdown(file); }} />
+              <ImportButton disabled={importing || docs.busy} onFile={(file) => { void importMarkdown(file); }} />
               <button
                 type="button"
                 className="button subtle-button maximize-button"
@@ -327,7 +351,7 @@ export default function App() {
                 onSavePng={() => exportImage('png', 'save')}
                 onSaveJpg={() => exportImage('jpeg', 'save')}
               />
-              <button type="button" className="button subtle-button" onClick={clearMarkdown} disabled={!markdown}>Clear</button>
+              <button type="button" className="button subtle-button" onClick={clearMarkdown} disabled={!markdown || docs.busy}>Clear</button>
               <button type="button" className="button primary-button" onClick={() => void copyRaw()} title="Copy original Markdown as plain text">⧉ <span>Copy Raw</span></button>
             </div>
           </div>
@@ -342,6 +366,7 @@ export default function App() {
             ) : (
               <section className="workspace-pane single-pane" aria-label="Preview pane"><div className="pane-heading"><span className="pane-dot preview-dot" />PREVIEW <span className="pane-hint">GitHub flavored</span></div>{preview}</section>
             )}
+            {showDocuments && <DocumentPanel controller={docs} onClose={() => setShowDocuments(false)} />}
             {showOutline && (
               <div id="markview-outline">
                 <OutlinePanel headings={headings} onSelect={jumpToHeading} onClose={() => setShowOutline(false)} />
@@ -356,7 +381,8 @@ export default function App() {
               </div>
             </div>
           )}
-          <footer className="app-footer"><span>Markdown stays in this tab's memory.</span><span>{markdown.length.toLocaleString()} characters <span className="footer-separator">·</span> {markdown ? markdown.trim().split(/\s+/).length.toLocaleString() : 0} words</span></footer>
+          {docs.dialog && <DocumentOperationDialog key={docs.dialog.title} request={docs.dialog} onAnswer={docs.answer} />}
+          <footer className="app-footer"><span>{docs.session.documentId ? 'Saved locally in this browser; download important documents.' : 'Temporary Markdown stays in this tab’s memory until saved.'}</span><span>{markdown.length.toLocaleString()} characters <span className="footer-separator">·</span> {markdown ? markdown.trim().split(/\s+/).length.toLocaleString() : 0} words</span></footer>
         </div>
       </main>
       {notice && <div className="toast" role="status">{notice}</div>}
