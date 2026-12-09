@@ -196,3 +196,25 @@
 .editor-shell .cm-panels{background:var(--surface2);color:var(--text);border-color:var(--line)}
 .editor-shell .cm-vim-panel{color:var(--text);background:var(--surface2);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;padding:4px 8px}
 .editor-shell .cm-vim-panel input{color:var(--text);background:var(--surface);border-color:var(--line)}
+
+/* Browser-local document management: separate compact controls. */
+.document-toolbar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex:none}
+.document-actions,.document-row-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.document-actions .button,.document-row-actions .button{padding:7px 10px}
+.document-status{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:12px;color:var(--muted);min-width:0;overflow-wrap:anywhere}
+.document-status strong{color:var(--text)}
+.document-error{color:var(--text);border-left:3px solid #d66d6d;padding:4px 8px;overflow-wrap:anywhere}
+.document-panel-search{display:flex;gap:6px;padding:10px;min-width:0}
+.document-panel-search input,.document-dialog input{min-width:0;flex:1;font:inherit;background:var(--surface2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:8px}
+.document-list-item{padding:7px 8px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.document-list-item[data-active=true]{background:var(--surface2)}
+.document-list-item small{display:block;padding:4px 12px;color:var(--muted)}
+.document-row-actions{padding:3px 12px}
+.document-row-actions .button{font-size:11px;padding:5px 7px}
+.document-dialog{width:min(440px,90vw);max-width:90vw;max-height:85dvh;overflow:auto;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:20px}
+.document-dialog::backdrop{background:#0008}
+.document-dialog h2{margin:0 0 10px;font-size:18px}
+.document-dialog p{font-size:13px;overflow-wrap:anywhere}
+.document-dialog label{display:flex;flex-direction:column;gap:6px;margin:14px 0;font-size:13px}
+.document-dialog .document-actions{justify-content:flex-end}
+@media(max-width:760px){.document-toolbar{align-items:flex-start}.document-status{width:100%}}

@@ -38,6 +38,7 @@
     "vite": "^7.1.0",
     "vitest": "^3.2.0",
     "wrangler": "^4.40.0",
-    "@playwright/test": "1.65.1"
+    "@playwright/test": "1.65.1",
+    "fake-indexeddb": "^6.2.4"
   }
 }

@@ -98,7 +98,7 @@ export function useDocuments(notify: (message: string) => void) {
   };
   const report = (e: unknown) => {
     setError(e instanceof Error ? e.message : 'Document operation failed.');
-    if (e instanceof DocumentError && (e.code === 'DOCUMENT_CONFLICT' || e.code === 'DOCUMENT_NOT_FOUND')) markConflict(true);
+    // Refresh compares the active document, so conflicts on other list items do not mark it stale.
     setPaused(true);
   };
   const run = async (operation: () => Promise<void>) => {
@@ -119,7 +119,14 @@ export function useDocuments(notify: (message: string) => void) {
     }
     const captured = ref.current;
     if (captured.sessionId !== start.sessionId) return false;
-    if (!create && !isDirty(captured)) { setError(''); return true; }
+    if (!create && !isDirty(captured)) {
+      const latest = await store.get(captured.documentId!);
+      if (!latest || latest.revision !== captured.baseRevision) {
+        markConflict(true);
+        throw new DocumentError('DOCUMENT_CONFLICT', 'The saved document changed in another tab.');
+      }
+      setError(''); return true;
+    }
     const saved = create
       ? await store.create({ title: title!, markdown: captured.markdown })
       : await store.update({ id: captured.documentId!, markdown: captured.markdown, expectedRevision: captured.baseRevision! });
@@ -137,7 +144,7 @@ export function useDocuments(notify: (message: string) => void) {
       { label: 'Save', value: 'save' }, { label: 'Discard', value: 'discard' }, { label: 'Cancel', value: 'cancel' },
     ] });
     if (ref.current.sessionId !== start.sessionId) return false;
-    if (choice === 'discard') return true;
+    if (choice === 'discard') return ref.current === start;
     if (choice !== 'save') return false;
     return await saveInside() && !isDirty(ref.current);
   };
@@ -228,7 +235,8 @@ export function useDocuments(notify: (message: string) => void) {
   const dirty = isDirty(session);
   useEffect(() => {
     if (!autoSave || paused || conflict || busy || !dirty || !session.documentId) return;
-    const timer = window.setTimeout(() => autoRef.current(), 1000);
+    const captured = session;
+    const timer = window.setTimeout(() => { if (ref.current === captured && !busyRef.current && !conflictRef.current) autoRef.current(); }, 1000);
     return () => window.clearTimeout(timer);
   }, [autoSave, paused, conflict, busy, dirty, session.documentId, session.markdown]);
   useEffect(() => {

@@ -1,6 +1,6 @@
 # MarkView
 
-A lightweight, temporary Markdown workspace with GitHub Flavored Markdown, Mermaid diagrams and side-by-side live preview.
+A lightweight, browser-local Markdown workspace with GitHub Flavored Markdown, Mermaid diagrams and side-by-side live preview.
 
 ## Features
 
@@ -18,7 +18,8 @@ A lightweight, temporary Markdown workspace with GitHub Flavored Markdown, Merma
 - **Open Markdown** — import a local UTF-8 .md/.markdown file (up to 5 MiB) using the toolbar or drag-and-drop, with confirmation before replacing text
 - **Document outline** — collapsible sidebar generated from real Markdown headings; click a heading to navigate in the editor and preview
 - **Scroll sync** — optional bidirectional Editor/Preview anchor-based scrolling in Split mode (off by default on narrow screens)
-- **No saving, accounts or backend.** Content stays in React memory only and is lost on refresh or closing the tab
+- **Browser-local documents** — optionally save multiple named Markdown documents, open/search/rename/delete them, or Save As. Unsaved temporary Markdown stays in memory. Optional Auto Save is off by default and only applies to explicitly saved documents. Download raw Markdown as UTF-8 .md.
+- **No accounts or backend.** Documents are stored only in this browser's IndexedDB for the current origin.
 
 ## Local development
 
@@ -72,24 +73,34 @@ The deploy workflow currently uses `npm install` because no lockfile exists; cre
 
 - `react-markdown`, `remark-gfm` and `rehype-sanitize` render Markdown without enabling raw HTML.
 - Mermaid is loaded on demand, uses `securityLevel: "strict"`, and displays errors without crashing the preview.
-- Markdown is not sent to an application API, localStorage, sessionStorage or IndexedDB. The only app preference stored in localStorage is the Vim ON/OFF flag (`markview.vim-mode`). If storage is unavailable, the toggle still works for the current tab.
+- Markdown is not sent to an application API, localStorage or sessionStorage. Explicitly saved documents are stored in IndexedDB. localStorage stores only Vim and Auto Save preferences. If browser storage is unavailable, temporary editing remains available.
 - Remote images and links in Markdown can contact external servers when viewed or clicked. Browser/OS history and clipboard behavior are outside the app's control.
 - The browser Clipboard API requires HTTPS or another secure context.
 
 ## Current scope
 
-This is an MVP: no document saving, autosave, cloud sync, authentication, AI calls, server functions or cloud synchronization. GitHub-specific extensions outside standard GFM (such as GitHub Alerts) are not guaranteed.
+This remains a browser-only application: no cloud sync, authentication, AI calls, server functions or cloud synchronization. GitHub-specific extensions outside standard GFM (such as GitHub Alerts) are not guaranteed.
 
 ### Vim mode
 
-Use the **Vim On/Off** toolbar button in any view. When enabled, the editor starts in Normal mode and the status panel displays the current mode and commands. Standard supported Vim motions, operators, search, substitution, undo/redo and visual selection are provided by `@replit/codemirror-vim`. Toggle without recreating the editor; switching between layout modes retains the Markdown and Vim preference, but may recreate the editor as before. This is an emulation, not full Vim/Neovim compatibility: no vimrc, custom mappings, or integration of `:w`/`:q` with file saving or page closing. Browser-reserved shortcuts (including Escape in browser fullscreen) may take priority. Use Maximize for a larger editor without browser fullscreen.
+Use the **Vim On/Off** toolbar button in any view. When enabled, the editor starts in Normal mode and the status panel displays the current mode and commands. Standard supported Vim motions, operators, search, substitution, undo/redo and visual selection are provided by `@replit/codemirror-vim`. Toggle without recreating the editor; switching between layout modes retains the Markdown and Vim preference, but may recreate the editor as before. This is an emulation, not full Vim/Neovim compatibility: no vimrc or application-specific custom mappings. Document Ex commands operate on browser-local documents, not filesystem files or browser tabs. Browser-reserved shortcuts (including Escape in browser fullscreen) may take priority. Use Maximize for a larger editor without browser fullscreen.
 
 ### Preview task editing
 
-Only checkboxes generated from GFM list items are interactive. The renderer uses the original list-item source position to update exactly one Markdown checkbox marker. If the source has changed since that preview was rendered, an outdated click does not apply. No changes are persisted beyond the current tab. Maximize and browser Fullscreen are independent modes.
+Only checkboxes generated from GFM list items are interactive. The renderer uses the original list-item source position to update exactly one Markdown checkbox marker. If the source has changed since that preview was rendered, an outdated click does not apply. Changes persist only if explicitly saved or Auto Save is active for a saved document. Maximize and browser Fullscreen are independent modes.
 
 ### Image export limitations
 
 The **Export** menu creates a single PNG/JPG from the entire rendered Preview, including content outside the visible scroll area. **PNG is always rendered at 2x resolution**, while JPG retains its earlier adaptive-resolution behavior. The file uses the current theme and an opaque background. Clipboard copying requires a browser supporting `ClipboardItem` and image `navigator.clipboard.write` in a secure context; choose **Save PNG** if clipboard copying is unavailable. Some browsers may restrict clipboard activation during asynchronous image capture.
 
 Image generation happens in the browser only. External images may fail to embed due to CORS; MarkView reports an error instead of knowingly saving incomplete images. Mermaid diagrams must finish rendering successfully. For **PNG**, the preview is captured in small overlapping internal strips at full 2x resolution. Browser-native DEFLATE compression assembles these strips into **one lossless PNG file**, without ever creating one full-document Canvas or lowering text resolution. Internal overlap is removed before encoding so no rows are duplicated or skipped. If any strip fails, PNG export stops without saving an incomplete file. CompressionStream support is required, and very large documents can still exceed browser memory, render, or image-viewer limits. **JPG is unchanged**: it continues to use the older single-canvas adaptive-resolution approach (down to 0.5x), which may fail or produce smaller text for long documents. Neither output path adds a backend. The feature does not add persistence, accounts, or server-side rendering.
+
+## Browser-local document management
+
+Start with an empty temporary document; nothing is stored until Save or Save As. Documents opens a searchable list ordered by last update. New and Open guard unsaved changes with Save / Discard / Cancel. Open .md imports into a new temporary document, never overwrites a saved document automatically. Clear edits the current document; if Auto Save is active it may save an empty document. Deleting an open saved document retains its editor text as temporary.
+
+Save and Save As also work with Ctrl/Cmd+S and Ctrl/Cmd+Shift+S. Vim supports :w / :write, :w title, :wq, :x, :q / :quit, :q!, :e / :edit title and :enew. These operate on MarkView documents; no forced overwrite, ranges, filesystem or shell operations. Save-and-close closes only after successful save without additional unsaved edits.
+
+Auto Save is off by default, debounced by 1 second, only applies to saved documents and pauses on error/conflict. Revision checks reject stale writes from other tabs. Use Save As, Reload Saved or Download .md to recover from conflicts; no force overwrite. Markdown is limited to 5 MiB UTF-8 per stored document. Titles are trimmed, NFC-normalized, case-sensitive and unique. Startup does not automatically open the last document.
+
+Download .md exports the editor source, not the preview, without changing saved status. The saved-list Download exports the saved revision. IndexedDB is origin/profile scoped, is not an encrypted backup, and may be cleared or evicted by the browser. Private browsing and site storage restrictions may prevent persistence. Download important documents before clearing site data. Browser leave warnings are best effort, not a guarantee of recovery.
