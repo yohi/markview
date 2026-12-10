@@ -4,11 +4,32 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="description" content="A private-by-design, no-save GFM editor with live Mermaid preview." />
-    <title>MarkView — Markdown Live Preview</title>
+    <meta name="description" content="MarkView is an open-source, browser-local Markdown editor with live preview, Mermaid diagrams, and local document storage. No account or backend required." />
+    <meta name="application-name" content="MarkView" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="MarkView — Markdown Editor &amp; Live Preview" />
+    <meta property="og:description" content="MarkView is an open-source, browser-local Markdown editor with live preview, Mermaid diagrams, and local document storage. No account or backend required." />
+    <meta property="og:url" content="https://markview.y-ohi.com/" />
+    <link rel="canonical" href="https://markview.y-ohi.com/" />
+    <link rel="icon" href="/markview.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/site-info.css" />
+    <title>MarkView — Markdown Editor &amp; Live Preview</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <main class="site-info">
+        <h1>MarkView — Markdown Editor &amp; Live Preview</h1>
+        <p>MarkView is an open-source Markdown editor with live preview for GitHub Flavored Markdown and Mermaid diagrams. Edit and render Markdown in your browser without an account or application backend.</p>
+        <p>Temporary documents stay in memory. Documents you choose to save are stored in your browser's IndexedDB. Learn how local storage and external images work in our Privacy page.</p>
+        <p>The interactive editor requires JavaScript. The project information below is available without it.</p>
+        <nav class="site-info-nav" aria-label="Site information">
+      <a href="/">Editor</a>
+      <a href="/about/">About</a>
+      <a href="/privacy/">Privacy</a>
+      <a href="https://github.com/yohi/markview" target="_blank" rel="noopener noreferrer">GitHub</a>
+    </nav>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

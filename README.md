@@ -2,6 +2,8 @@
 
 A lightweight, browser-local Markdown workspace with GitHub Flavored Markdown, Mermaid diagrams and side-by-side live preview.
 
+Public project information: [About](https://markview.y-ohi.com/about/) · [Privacy](https://markview.y-ohi.com/privacy/).
+
 ## Features
 
 - **Editor / Split / Preview** modes, with a resizable split pane (30–70% on desktop)
@@ -32,7 +34,7 @@ npm run dev
 npm test
 npm run build
 npm run preview
-# Optional local browser smoke tests (build first)
+# Optional browser smoke tests against local Wrangler Static Assets (build first)
 npm run browser:install -- chromium
 npm run test:browser
 ~~~
@@ -69,6 +71,12 @@ npx wrangler deploy
 ~~~
 
 The deploy workflow currently uses `npm install` because no lockfile exists; creating and committing a `package-lock.json` would allow switching CI and deploy to `npm ci`.
+
+## Public site and HTTP security
+
+The production build copies the static About/Privacy pages, robots.txt, sitemap.xml and Cloudflare `_headers` from `public/` to `dist/`. The initial HTML describes the editor without JavaScript; React replaces it on mount. The information links in the editor open new tabs to preserve the active session. The canonical URLs and sitemap use the custom domain, while both origins remain accessible independently.
+
+The static asset headers deny framing, prevent MIME sniffing, restrict referrers and disable camera, microphone and geolocation. The browser suite uses local-only Wrangler to exercise production assets and headers. CSP enforcement is deferred: the current application allows user-selected remote images, image-export resource fetching, dynamically loaded Mermaid and inline styles used by diagram/editor rendering. A compatible restrictive policy needs dedicated browser evidence; no report collector, HSTS override or script-policy relaxation is added here. These changes do not guarantee any FortiGuard classification change.
 
 ## Markdown and security
 

@@ -1,0 +1,26 @@
+/* Shared, self-contained styling for initial HTML and public information pages. */
+.site-info-page { margin: 0; background: #f7f8fa; color: #1c2734; }
+.site-info {
+  color-scheme: light;
+  box-sizing: border-box;
+  max-width: 52rem;
+  margin: 0 auto;
+  padding: clamp(1rem, 4vw, 2.5rem);
+  background: #fff;
+  color: #1c2734;
+  font: 1rem/1.65 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  overflow-wrap: anywhere;
+}
+.site-info h1 { font-size: clamp(1.65rem, 5vw, 2.35rem); line-height: 1.2; margin: 1.2rem 0 1rem; }
+.site-info h2 { font-size: 1.25rem; line-height: 1.35; margin: 1.6rem 0 .5rem; }
+.site-info ul { padding-inline-start: 1.4rem; }
+.site-info a { color: #2468d1; text-underline-offset: .15em; }
+.site-info a:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.site-info-nav { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; padding-block: .6rem; border-bottom: 1px solid #e2e6ec; }
+.site-info-action { display: inline-block; padding: .55rem .9rem; border: 1px solid currentColor; border-radius: .5rem; font-weight: 600; }
+@media (prefers-color-scheme: dark) {
+  .site-info-page { background: #0d121b; color: #e7edf5; }
+  .site-info { color-scheme: dark; background: #151c28; color: #e7edf5; }
+  .site-info a { color: #9bbfff; }
+  .site-info-nav { border-color: #303d4e; }
+}
