@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { spawnSync } from 'node:child_process';
 
 async function load(page, source) {
   await page.goto('/');
@@ -32,9 +33,23 @@ test('full PDF snapshot, native print, multi-page output and cleanup', async ({ 
   await page.emulateMedia({ media: 'print' });
   await expect(page.locator('#root')).toBeHidden();
   await expect(host).toBeVisible();
-  const pdf = await page.pdf({ path: info.outputPath('markview.pdf'), preferCSSPageSize: true, printBackground: true });
+  const pdfPath = info.outputPath('markview.pdf');
+  const pdf = await page.pdf({ path: pdfPath, preferCSSPageSize: true, printBackground: true });
   expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
   expect((pdf.toString('latin1').match(/\/Type\s*\/Page\b/g) || []).length).toBeGreaterThan(1);
+  // CI installs Poppler and Japanese fonts explicitly. Local browser tests
+  // can still run without Poppler, but do not claim text extraction then.
+  const extracted = spawnSync('pdftotext', ['-enc', 'UTF-8', pdfPath, '-'], { encoding: 'utf8' });
+  if (extracted.error?.code === 'ENOENT' && !process.env.CI) {
+    test.info().annotations.push({ type: 'limitation', description: 'pdftotext missing; PDF text extraction not checked' });
+  } else {
+    expect(extracted.error).toBeUndefined();
+    expect(extracted.status).toBe(0);
+    expect(extracted.stdout).toContain('日本語の設計書');
+    expect(extracted.stdout).toContain('Selectable text');
+    expect(extracted.stdout).toContain('Final paragraph marker.');
+    expect(extracted.stdout).not.toContain('MARKDOWN WORKSPACE');
+  }
   await page.emulateMedia({ media: 'screen' });
   await dialog.getByRole('button', { name: 'Print / Save as PDF' }).click();
   expect(await page.evaluate(() => window.printCalls)).toBe(1);
@@ -53,4 +68,25 @@ test('invalid Mermaid blocks print and cancel restores workspace', async ({ page
   expect(await page.evaluate(() => window.printCalls)).toBe(0);
   await dialog.getByRole('button', { name: 'Cancel' }).click();
   await expect(page.locator('.pdf-print-host')).toHaveCount(0);
+});
+
+test('paper settings, cancellation, and failed image recovery', async ({ page }) => {
+  await page.route('https://example.invalid/missing.png', route => route.abort());
+  const dialog = await load(page, '# Image failure\n\n![missing](https://example.invalid/missing.png)');
+  await dialog.getByLabel('Paper size').selectOption('A3');
+  await dialog.getByLabel('Orientation').selectOption('landscape');
+  await dialog.getByLabel('Margin').selectOption('25');
+  await dialog.getByLabel('Theme').selectOption('dark');
+  await dialog.getByRole('button', { name: 'Prepare PDF' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('image', { timeout: 35000 });
+  await expect(page.locator('.pdf-print-host')).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Settings' }).click();
+  await expect(dialog.getByLabel('Paper size')).toHaveValue('A3');
+  await expect(dialog.getByLabel('Orientation')).toHaveValue('landscape');
+  await expect(dialog.getByLabel('Margin')).toHaveValue('25');
+  await expect(dialog.getByLabel('Theme')).toHaveValue('dark');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator('.export-menu summary')).toContainText('Export');
+  await expect(page.locator('.export-menu summary')).not.toContainText('Exporting');
 });
