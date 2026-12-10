@@ -218,3 +218,32 @@
 .document-dialog label{display:flex;flex-direction:column;gap:6px;margin:14px 0;font-size:13px}
 .document-dialog .document-actions{justify-content:flex-end}
 @media(max-width:760px){.document-toolbar{align-items:flex-start}.document-status{width:100%}}
+
+/* PDF preparation uses an isolated, full-height preview. No image rasterization. */
+.pdf-export-dialog label{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:12px 0}
+.pdf-export-dialog select{font:inherit;color:var(--text);background:var(--surface);border:1px solid var(--line);border-radius:5px;padding:6px;min-width:130px}
+.pdf-export-dialog p{font-size:13px;overflow-wrap:anywhere}
+.pdf-dialog-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:16px}
+.pdf-print-host{position:fixed;left:-12000px;top:0;width:var(--pdf-width);min-height:0;pointer-events:none;background:var(--surface);transition:none}
+.pdf-print-surface>.preview-body{display:block;width:100%;height:auto;min-height:0;max-height:none;overflow:visible;padding:0;font-size:11pt;line-height:1.55}
+.pdf-print-host .mermaid-diagram{overflow:visible;break-inside:avoid;page-break-inside:avoid}
+.pdf-print-host .markdown-body img{max-width:100%;max-height:calc(var(--pdf-height) - 12mm);object-fit:contain;break-inside:avoid}
+.pdf-print-host .markdown-body pre{white-space:pre-wrap;overflow:visible;overflow-wrap:anywhere;word-break:break-word}
+.pdf-print-host .markdown-body code{white-space:inherit;overflow-wrap:anywhere}
+.pdf-print-host .markdown-body table{display:table;width:100%;table-layout:fixed;overflow:visible;overflow-wrap:anywhere}
+.pdf-print-host .markdown-body thead{display:table-header-group}
+.pdf-print-host .markdown-body tr{break-inside:avoid}
+.pdf-print-host .markdown-body :is(h1,h2,h3,h4,h5,h6){break-after:avoid;page-break-after:avoid}
+.pdf-print-host .markdown-body p{orphans:3;widows:3;overflow-wrap:anywhere}
+.pdf-print-host[data-pdf-theme=mono]{--accent:#333;--text:#111;--muted:#444;--surface2:#f3f3f3;--line:#aaa}
+.pdf-print-host[data-pdf-theme=mono] :is(.mermaid-svg,img){filter:grayscale(1)}
+@media print{
+  body:has(>.pdf-print-host[data-ready=true])>:not(.pdf-print-host){display:none!important}
+  body:has(>.pdf-print-host[data-ready=true]){height:auto!important;margin:0!important;padding:0!important}
+  .pdf-export-dialog{display:none!important}
+  .pdf-print-host{display:none}
+  .pdf-print-host[data-ready=true]{display:block;position:static;width:100%;height:auto;min-height:0;overflow:visible;pointer-events:auto;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  .pdf-print-host .markdown-body{font-size:11pt;overflow:visible}
+  .pdf-print-host .markdown-body pre{break-inside:auto}
+  .pdf-print-host .markdown-body a{overflow-wrap:anywhere}
+}
