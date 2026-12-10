@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="description" content="How MarkView processes Markdown, stores documents in the browser, and handles external connections." />
+    <meta name="application-name" content="MarkView" />
+    <link rel="canonical" href="https://markview.y-ohi.com/privacy/" />
+    <link rel="icon" href="/markview.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/site-info.css" />
+    <title>Privacy — MarkView</title>
+  </head>
+  <body class="site-info-page">
+    <main class="site-info">
+      <nav class="site-info-nav" aria-label="Site information">
+      <a href="/">Editor</a>
+      <a href="/about/">About</a>
+      <a href="/privacy/">Privacy</a>
+      <a href="https://github.com/yohi/markview" target="_blank" rel="noopener noreferrer">GitHub</a>
+    </nav>
+      <h1>Privacy</h1>
+      <p>This page describes the data handling of the current MarkView application. MarkView does not provide user accounts, a document-upload API or cloud document synchronization.</p>
+      <h2>Markdown processing</h2>
+      <p>Editing, rendering, importing and exporting Markdown are performed in your browser. The application has no feature that uploads Markdown documents to an application server. Temporary unsaved documents remain in tab memory; closing or reloading the tab can lose unsaved changes.</p>
+      <h2>Browser-local document storage</h2>
+      <p>Save and Save As store named documents and their metadata in IndexedDB. Storage is specific to the browser profile and origin. Documents stored at markview.y-ohi.com are not shared with markview.yohi-consadole12.workers.dev. Private browsing, storage limits, browser eviction or deletion of site data may remove or prevent access to saved documents. Download important documents as Markdown for backup.</p>
+      <p>Auto Save is off by default and applies only to previously saved documents when enabled. It waits about one second after changes and pauses on a storage error or conflict. It does not automatically persist new temporary documents. Opening the application starts a temporary document rather than automatically reopening the last saved document.</p>
+      <h2>Browser preferences</h2>
+      <p>localStorage stores the Vim mode and Auto Save on/off preferences, not Markdown content. If preference storage is unavailable, the settings can remain in memory for the current session.</p>
+      <h2>External connections</h2>
+      <p>Images referenced by Markdown may be requested from their external servers during preview, printing or image export. Image export may fetch those resources again and can fail due to cross-origin restrictions. Those servers may receive connection information such as your IP address and applicable referrer information. Clicking an external link takes you to the destination site, which has its own privacy practices.</p>
+      <p>The site is delivered through Cloudflare Workers Static Assets. Cloudflare may process connection and request information for delivery and security. This description does not specify Cloudflare's account-level logging or retention settings. See <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener noreferrer">Cloudflare's privacy policy</a>. Browser and operating system history, downloads and clipboard behavior are outside MarkView's control.</p>
+      <h2>Deleting your data</h2>
+      <p>In the editor, open Documents, select Delete beside a saved document, and confirm. Deleting the currently open saved document leaves its text as a temporary document; clear it or close the tab if you also want to discard that text. Previously downloaded files are not deleted by this action.</p>
+      <p>To remove all local records and preferences, back up important documents first, close other MarkView tabs and use your browser's site settings to clear site data for the relevant origin. This can permanently remove saved documents and reset preferences. Repeat separately for each origin you used.</p>
+      <h2>Questions and feedback</h2>
+      <p>Use the <a href="https://github.com/yohi/markview/issues" target="_blank" rel="noopener noreferrer">GitHub Issues page</a> for questions or bug reports. Issues are public: do not post personal information, credentials, confidential Markdown or other sensitive data.</p>
+      <p><a class="site-info-action" href="/">Open the editor</a></p>
+    </main>
+  </body>
+</html>

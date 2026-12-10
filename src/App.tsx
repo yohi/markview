@@ -399,7 +399,11 @@ export default function App() {
           )}
           {pdfCapture && <PdfExportDialog snapshot={pdfCapture} onClose={closePdf} />}
           {docs.dialog && <DocumentOperationDialog key={docs.dialog.title} request={docs.dialog} onAnswer={docs.answer} />}
-          <footer className="app-footer"><span>{docs.session.documentId ? 'Saved locally in this browser; download important documents.' : 'Temporary Markdown stays in this tab’s memory until saved.'}</span><span>{markdown.length.toLocaleString()} characters <span className="footer-separator">·</span> {markdown ? markdown.trim().split(/\s+/).length.toLocaleString() : 0} words</span></footer>
+          <footer className="app-footer"><span>{docs.session.documentId ? 'Saved locally in this browser; download important documents.' : 'Temporary Markdown stays in this tab’s memory until saved.'}</span><nav className="app-info-links" aria-label="Site information">
+              <a href="/about/" target="_blank" rel="noopener noreferrer">About</a>
+              <a href="/privacy/" target="_blank" rel="noopener noreferrer">Privacy</a>
+              <a href="https://github.com/yohi/markview" target="_blank" rel="noopener noreferrer">GitHub</a>
+            </nav><span>{markdown.length.toLocaleString()} characters <span className="footer-separator">·</span> {markdown ? markdown.trim().split(/\s+/).length.toLocaleString() : 0} words</span></footer>
         </div>
       </main>
       {notice && <div className="toast" role="status">{notice}</div>}

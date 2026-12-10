@@ -5,8 +5,10 @@ export default defineConfig({
   workers: 1,
   use: { baseURL: 'http://127.0.0.1:4173', browserName: 'chromium', trace: 'retain-on-failure' },
   webServer: {
-    command: 'npm run preview -- --host 127.0.0.1 --port 4173 --strictPort',
+    command: 'npx --no-install wrangler dev --local --ip 127.0.0.1 --port 4173',
     url: 'http://127.0.0.1:4173',
     reuseExistingServer: false,
+    env: { WRANGLER_SEND_METRICS: 'false' },
+    timeout: 120000,
   },
 });
