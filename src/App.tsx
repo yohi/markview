@@ -5,6 +5,8 @@ import MarkdownEditor from './components/MarkdownEditor';
 import MarkdownPreview from './components/MarkdownPreview';
 import SplitLayout from './components/SplitLayout';
 import ExportMenu from './components/ExportMenu';
+import PdfExportDialog from './components/PdfExportDialog';
+import { pdfDocumentTitle } from './lib/pdf-export';
 import ImportButton from './components/ImportButton';
 import OutlinePanel from './components/OutlinePanel';
 import { DocumentToolbar, DocumentPanel, DocumentOperationDialog } from './components/DocumentControls';
@@ -50,6 +52,18 @@ export default function App() {
   const exportingRef = useRef(false);
   const [capture, setCapture] = useState<ImageCapture | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [pdfCapture, setPdfCapture] = useState<{ markdown: string; title: string; mermaidMode: MermaidMode } | null>(null);
+  const openPdf = () => {
+    if (exportingRef.current || !markdown.trim()) return;
+    exportingRef.current = true;
+    setExporting(true);
+    setPdfCapture({ markdown, title: pdfDocumentTitle(docs.session.title, markdown), mermaidMode });
+  };
+  const closePdf = () => {
+    setPdfCapture(null);
+    exportingRef.current = false;
+    setExporting(false);
+  };
   const [importing, setImporting] = useState(false);
   const importBusyRef = useRef(false);
   const [dropActive, setDropActive] = useState(false);
@@ -351,6 +365,7 @@ export default function App() {
                 onCopyPng={() => exportImage('png', 'copy')}
                 onSavePng={() => exportImage('png', 'save')}
                 onSaveJpg={() => exportImage('jpeg', 'save')}
+                onExportPdf={openPdf}
               />
               <button type="button" className="button subtle-button" onClick={clearMarkdown} disabled={!markdown || docs.busy}>Clear</button>
               <button type="button" className="button primary-button" onClick={() => void copyRaw()} title="Copy original Markdown as plain text">⧉ <span>Copy Raw</span></button>
@@ -382,6 +397,7 @@ export default function App() {
               </div>
             </div>
           )}
+          {pdfCapture && <PdfExportDialog snapshot={pdfCapture} onClose={closePdf} />}
           {docs.dialog && <DocumentOperationDialog key={docs.dialog.title} request={docs.dialog} onAnswer={docs.answer} />}
           <footer className="app-footer"><span>{docs.session.documentId ? 'Saved locally in this browser; download important documents.' : 'Temporary Markdown stays in this tab’s memory until saved.'}</span><span>{markdown.length.toLocaleString()} characters <span className="footer-separator">·</span> {markdown ? markdown.trim().split(/\s+/).length.toLocaleString() : 0} words</span></footer>
         </div>
